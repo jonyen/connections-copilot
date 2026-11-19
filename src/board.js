@@ -167,3 +167,13 @@ export function tilesInRect(board, r, m) {
     .filter(t => t.x < r.x + r.w && t.x + m.tileW > r.x && t.y < r.y + r.h && t.y + m.tileH > r.y)
     .map(t => t.id);
 }
+
+// Font size per tile, given each word's measured width at a 100px font.
+// The board shares one size (like NYT Connections) fitted to its longest word,
+// but never below a readable floor; a word too long for the floor shrinks alone.
+const TEXT_INSET = 14; // px of tile width kept clear of text: border, padding, breathing room
+export function tileFontSizes(widthsAt100, tileW) {
+  const fits = widthsAt100.map(w => (tileW - TEXT_INSET) * 100 / w);
+  const shared = Math.max(tileW * 0.14, Math.min(tileW * 0.18, ...fits));
+  return fits.map(fit => Math.min(shared, fit));
+}

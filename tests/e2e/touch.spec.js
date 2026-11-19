@@ -87,3 +87,24 @@ test('long-press does not open a context menu or select text', async ({ page }) 
   expect(selection).toBe('');
   expect(await selectedWords(page)).toEqual(['SOLE']);
 });
+
+test('a very long word fits its tile without shrinking the rest of the board', async ({ page }) => {
+  const words = ['UNDERGROUND', 'TUNNEL', 'CORD', 'CORK', 'SWITCH', 'EINSTEIN', 'HOTSHOT', 'BORE',
+    'SAP', 'PLUG', 'WOOD', 'HOUSING', 'DIG', 'GALANGAL', 'RESIN', 'BURROW'];
+  await page.unrouteAll();
+  await page.route('**/puzzle.json', r => r.fulfill({ json: { id: 1373, date: '2026-11-19', words } }));
+  await page.goto('/');
+  await expect(page.locator('.tile[data-word="UNDERGROUND"]')).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  const tiles = await page.locator('.tile').evaluateAll(els => els.map(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const cs = getComputedStyle(el);
+    const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return { word: el.dataset.word, text: range.getBoundingClientRect().width, inner, font: parseFloat(cs.fontSize) };
+  }));
+  for (const t of tiles) expect(t.text, `${t.word} overflows its tile`).toBeLessThanOrEqual(t.inner);
+  const size = w => tiles.find(t => t.word === w).font;
+  expect(size('SAP')).toBeGreaterThanOrEqual(11);
+  expect(size('UNDERGROUND')).toBeLessThan(size('SAP'));
+});

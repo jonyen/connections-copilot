@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createBoard, cellXY, cellAt, boardSize, placeAll, selectedIds, setSelected,
   clearSelection, cycleColor, moveTiles, snapSingle, snapGroup, enableSnap,
-  disableSnap, rescale, tilesInRect, placeStart,
+  disableSnap, rescale, tilesInRect, placeStart, tileFontSizes,
 } from '../../src/board.js';
 
 const WORDS = ['SOLE','SHIFT','CHECK','HEEL','PIKE','RAISE','TONGUE','ENTER',
@@ -283,4 +283,21 @@ test('rescale free mode keeps tiles inside a smaller canvas', () => {
   const narrow = { tileW: 100, tileH: 100, gap: 10, rows: 5, cols: 4, offsetX: 0, canvasW: 430, canvasH: 540 };
   rescale(b, W, narrow);
   assert.ok(b.tiles.every(t => t.x >= 0 && t.x <= 330 && t.y >= 0 && t.y <= 440));
+});
+
+// Tile text: widths are each word's measured width at a 100px font.
+test('tileFontSizes: short words share the capped size', () => {
+  assert.deepEqual(tileFontSizes([200, 300, 250], 100), [18, 18, 18]);
+});
+
+test('tileFontSizes: a moderately long word lowers the shared size so the board stays uniform', () => {
+  const sizes = tileFontSizes([200, 550], 80); // 550 fits at 12px
+  assert.deepEqual(sizes, [12, 12]);
+});
+
+test('tileFontSizes: an outlier shrinks alone instead of dragging every tile down or overflowing', () => {
+  const [short, long] = tileFontSizes([200, 806.6], 80); // UNDERGROUND on a phone
+  assert.ok(Math.abs(short - 11.2) < 1e-9, `short stays at the floor, got ${short}`);
+  assert.ok(long * 806.6 / 100 <= 80 - 14, `long word fits its tile, got ${long}px`);
+  assert.ok(long < short);
 });

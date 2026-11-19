@@ -1,6 +1,6 @@
 import {
   createBoard, boardSize, placeAll, placeStart, selectedIds, setSelected, clearSelection, cycleColor,
-  moveTiles, snapSingle, snapGroup, enableSnap, disableSnap, rescale, tilesInRect,
+  moveTiles, snapSingle, snapGroup, enableSnap, disableSnap, rescale, tilesInRect, tileFontSizes,
 } from './board.js';
 import { createGestures } from './gestures.js';
 import { loadPuzzle, puzzleLabel } from './puzzle.js';
@@ -46,14 +46,14 @@ function metrics() {
     offsetX: Math.floor((availW - gridW) / 2), canvasW: availW, canvasH: availH };
 }
 
-// One font size for every tile, like NYT Connections: the size the longest word
-// (by measured width in the tile font) needs to fit on one line.
+// Tile text sizes come from each word's measured width in the tile font. Words
+// may wrap at spaces, so the widest single token is what has to fit on a line.
 const measureCtx = document.createElement('canvas').getContext('2d');
-function boardFontSize(words) {
+function boardFontSizes(words) {
   const family = getComputedStyle(document.documentElement).getPropertyValue('--font-display');
   measureCtx.font = `700 100px ${family}`;
-  const widest = Math.max(...words.map(w => measureCtx.measureText(w.toUpperCase()).width));
-  return Math.max(9, Math.min(m.tileW * 0.18, (m.tileW - 14) * 100 / widest));
+  const widths = words.map(w => Math.max(...w.toUpperCase().split(/\s+/).map(t => measureCtx.measureText(t).width)));
+  return tileFontSizes(widths, m.tileW);
 }
 
 function build() {
@@ -80,11 +80,12 @@ function render() {
   const { w, h } = boardSize(m);
   boardEl.style.width = `${w}px`;
   boardEl.style.height = `${h}px`;
-  boardEl.style.fontSize = `${boardFontSize(board.tiles.map(t => t.word))}px`;
+  const fontSizes = boardFontSizes(board.tiles.map(t => t.word));
   for (const t of board.tiles) {
     const el = tileEls[t.id];
     el.style.width = `${m.tileW}px`;
     el.style.height = `${m.tileH}px`;
+    el.style.fontSize = `${fontSizes[t.id]}px`;
     el.style.transform = `translate(${t.x}px, ${t.y}px)`;
     el.style.zIndex = t.z ?? '';
     el.dataset.color = t.color;
