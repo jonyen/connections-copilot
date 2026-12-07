@@ -186,6 +186,20 @@ stageEl.addEventListener('pointercancel', e =>
   apply(gestures.handle({ type: 'cancel', pointerId: e.pointerId })));
 stageEl.addEventListener('contextmenu', e => e.preventDefault());
 
+// iOS Safari ignores user-scalable=no and can still double-tap or pinch to zoom.
+// Tiles use pointer events, so cancelling the second quick touchend costs them nothing.
+// Controls keep their default so two fast taps on a button or toggle both register.
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  const now = e.timeStamp;
+  const quick = now - lastTouchEnd < 350;
+  lastTouchEnd = now;
+  if (quick && !e.target.closest?.('button, input, label, select, textarea, a')) e.preventDefault();
+}, { passive: false });
+for (const type of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(type, e => e.preventDefault(), { passive: false });
+}
+
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { clearSelection(board); render(); }
 });

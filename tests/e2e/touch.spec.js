@@ -38,6 +38,17 @@ test('tap cycles color', async ({ page }) => {
   await expect(tile(page, 'SOLE')).toHaveAttribute('data-color', '1');
 });
 
+test('quick double tap on a tile cycles twice and cancels the zoom touchend', async ({ page }) => {
+  const cancelled = page.evaluate(() => new Promise(res => {
+    let n = 0;
+    document.addEventListener('touchend', e => { if (++n === 2) setTimeout(() => res(e.defaultPrevented)); });
+  }));
+  await tile(page, 'SOLE').tap();
+  await tile(page, 'SOLE').tap();
+  await expect(tile(page, 'SOLE')).toHaveAttribute('data-color', '2');
+  expect(await cancelled).toBe(true);
+});
+
 test('long-press sweep selects the swept row', async ({ page }) => {
   const f = await finger(page);
   let prev = await center(page, ROW0[0]);
