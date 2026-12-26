@@ -22,6 +22,22 @@ export function parsePuzzle(nyt) {
   return { id: nyt.id, date: nyt.print_date, words };
 }
 
+// Server-side only: the four groups in NYT difficulty order (0 = yellow … 3 = purple).
+export function parseGroups(nyt) {
+  parsePuzzle(nyt); // validates cards and positions
+  if (nyt.categories.length !== 4 || nyt.categories.some(c => c.cards?.length !== 4 || typeof c.title !== 'string')) {
+    throw new Error('expected 4 titled groups of 4');
+  }
+  return nyt.categories.map(c => ({ title: c.title, positions: c.cards.map(k => k.position) }));
+}
+
+export function checkGuess(groups, positions) {
+  const hits = groups.map(g => g.positions.filter(p => positions.includes(p)).length);
+  const level = hits.indexOf(4);
+  if (level !== -1) return { result: 'correct', level, title: groups[level].title };
+  return { result: hits.includes(3) ? 'one-away' : 'wrong' };
+}
+
 export function validPuzzleFile(p) {
   return !!p && Number.isInteger(p.id) && DATE_RE.test(p.date) && Array.isArray(p.words) &&
     p.words.length === 16 && p.words.every(w => typeof w === 'string' && w.trim() !== '');

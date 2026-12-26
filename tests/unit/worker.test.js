@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { puzzleResponse } from '../../worker/index.js';
+import { guessResponse, puzzleResponse } from '../../worker/index.js';
 
 const nyt = () => JSON.parse(readFileSync(new URL('../fixtures/nyt-sample.json', import.meta.url)));
 const NOW = new Date('2026-10-06T16:00:00Z'); // noon EDT
@@ -61,4 +61,34 @@ test('invalid NYT data or network failure → 503', async () => {
   assert.equal(bad.status, 503);
   const down = await puzzleResponse({ fetchFn: async () => { throw new TypeError('network'); }, cache: fakeCache(), now: NOW });
   assert.equal(down.status, 503);
+});
+
+const guess = (positions, date = '2026-10-06') =>
+  new Request('https://x.test/guess', { method: 'POST', body: JSON.stringify({ date, positions }) });
+
+test('guess: correct, one away, wrong; NYT fetched once', async () => {
+  const opts = { fetchFn: fakeFetch(() => Response.json(nyt())), cache: fakeCache(), now: NOW };
+  const ask = async p => (await guessResponse(guess(p), opts)).json();
+  assert.deepEqual(await ask([14, 0, 9, 3]), { result: 'correct', level: 0, title: 'FISH' });
+  assert.deepEqual(await ask([14, 0, 9, 1]), { result: 'one-away' });
+  assert.deepEqual(await ask([0, 3, 1, 6]), { result: 'wrong' });
+  assert.equal(opts.fetchFn.calls.length, 1);
+});
+
+test('guess: rejects bad input and other dates; allows yesterday', async () => {
+  const opts = { fetchFn: fakeFetch(() => Response.json(nyt())), cache: fakeCache(), now: NOW };
+  const status = async req => (await guessResponse(req, opts)).status;
+  for (const p of [undefined, [0, 1, 2], [0, 0, 1, 2], [0, 1, 2, 16], ['0', 1, 2, 3]]) assert.equal(await status(guess(p)), 400);
+  assert.equal(await status(guess([0, 1, 2, 3], '2026-10-07')), 400);
+  assert.equal(await status(new Request('https://x.test/guess')), 405);
+  assert.equal(await status(new Request('https://x.test/guess', { method: 'POST', body: '{' })), 400);
+  assert.equal(opts.fetchFn.calls.length, 0);
+  assert.equal(await status(guess([0, 1, 2, 3], '2026-10-05')), 200);
+});
+
+test('guess: NYT failure → 503, not cached', async () => {
+  const cache = fakeCache();
+  const res = await guessResponse(guess([0, 1, 2, 3]), { fetchFn: fakeFetch(() => new Response('', { status: 500 })), cache, now: NOW });
+  assert.equal(res.status, 503);
+  assert.equal(cache.store.size, 0);
 });

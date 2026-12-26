@@ -1,14 +1,19 @@
 import {
   createBoard, boardSize, placeAll, placeStart, selectedIds, setSelected, clearSelection, cycleColor,
-  moveTiles, snapSingle, snapGroup, enableSnap, disableSnap, rescale, tilesInRect, tileFontSizes,
+  moveTiles, snapSingle, snapGroup, enableSnap, disableSnap, rescale, tilesInRect, tileFontSizes, markSolved,
 } from './board.js';
 import { createGestures } from './gestures.js';
+import {
+  MAX_MISTAKES, alreadyTried, canSubmit, createGame, isOver, recordGuess, submitGuess,
+} from './game.js';
 import { loadPuzzle, puzzleLabel } from './puzzle.js';
 
 const SAMPLE_WORDS = ['SOLE', 'SHIFT', 'CHECK', 'HEEL', 'PIKE', 'RAISE', 'TONGUE', 'ENTER',
   'FOLD', 'CARP', 'LACE', 'ESCAPE', 'TAB', 'CALL', 'PERCH', 'EYELET'];
 let words = SAMPLE_WORDS;
 let puzzle = null;   // today's puzzle once loaded
+let playing = null;  // the puzzle on the board; null while it shows the sample
+let game = createGame();
 let touched = false; // user has changed the board since the last build
 const GAP = 8;
 const MAX_TILE = 110; // px; keeps desktop tiles near phone size so the canvas has room
@@ -19,6 +24,10 @@ const boardEl = document.getElementById('board');
 const marqueeEl = document.getElementById('marquee');
 const countEl = document.getElementById('count');
 const snapEl = document.getElementById('snap');
+const playEl = document.getElementById('play');
+const submitEl = document.getElementById('submit');
+const mistakesEl = document.getElementById('mistakes');
+const verdictEl = document.getElementById('verdict');
 
 let mode = 'proposed';
 let board, m, tileEls = [];
@@ -60,6 +69,10 @@ function build() {
   board = createBoard(words);
   touched = false;
   setLabel('');
+  playing = puzzle;
+  game = createGame();
+  verdictEl.textContent = '';
+  playEl.hidden = !playing; // before metrics(): the row takes height from the stage
   m = metrics();
   for (const el of tileEls) el.remove();
   tileEls = board.tiles.map(t => {
@@ -90,11 +103,17 @@ function render() {
     el.style.zIndex = t.z ?? '';
     el.dataset.color = t.color;
     el.dataset.selected = t.selected;
+    el.dataset.solved = t.solved;
     el.classList.toggle('dragging', !!drag && drag.origins.has(t.id));
   }
-  const n = selectedIds(board).length;
+  const ids = selectedIds(board);
+  const n = ids.length;
   countEl.textContent = `${n} selected`;
   countEl.classList.toggle('show', n > 0);
+  submitEl.disabled = !canSubmit(game, ids);
+  const left = MAX_MISTAKES - game.mistakes;
+  mistakesEl.textContent = '●'.repeat(left) + '○'.repeat(game.mistakes);
+  mistakesEl.setAttribute('aria-label', `${left} mistakes left`);
 }
 
 function showMarquee(r) {
@@ -208,6 +227,29 @@ for (const input of document.querySelectorAll('input[name=mode]')) {
 }
 snapEl.addEventListener('change', () => {
   if (snapEl.checked) enableSnap(board, m); else disableSnap(board);
+  render();
+});
+submitEl.addEventListener('click', async () => {
+  const ids = selectedIds(board);
+  if (!playing || !canSubmit(game, ids)) return;
+  if (alreadyTried(game, ids)) { verdictEl.textContent = 'Already guessed'; return; }
+  const current = game;
+  current.pending = true;
+  verdictEl.textContent = 'Checking…';
+  render();
+  let message;
+  try {
+    const verdict = await submitGuess(playing.date, ids); // tile ids are NYT positions
+    if (game !== current) return; // Reset while checking
+    message = recordGuess(game, ids, verdict);
+    if (verdict.result === 'correct') markSolved(board, ids, verdict.level + 1);
+    if (isOver(game)) clearSelection(board);
+  } catch {
+    if (game !== current) return;
+    message = 'Couldn\u2019t check that. Try again.';
+  }
+  current.pending = false;
+  verdictEl.textContent = message;
   render();
 });
 document.getElementById('reset').addEventListener('click', build);

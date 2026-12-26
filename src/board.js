@@ -8,7 +8,7 @@ export function createBoard(words) {
   if (words.length !== COLS * ROWS) throw new Error(`need ${COLS * ROWS} words`);
   return {
     snap: true,
-    tiles: words.map((word, i) => ({ id: i, word, cell: i, x: 0, y: 0, color: 0, selected: false })),
+    tiles: words.map((word, i) => ({ id: i, word, cell: i, x: 0, y: 0, color: 0, selected: false, solved: false })),
   };
 }
 
@@ -54,15 +54,21 @@ export function selectedIds(board) {
 
 export function setSelected(board, ids, additive) {
   const set = new Set(ids);
-  for (const t of board.tiles) t.selected = set.has(t.id) || (additive && t.selected);
+  for (const t of board.tiles) t.selected = !t.solved && (set.has(t.id) || (additive && t.selected));
 }
 
 export function clearSelection(board) {
   for (const t of board.tiles) t.selected = false;
 }
 
+// A solved group is locked to its real color; it can still be moved.
+export function markSolved(board, ids, color) {
+  for (const id of ids) Object.assign(board.tiles[id], { solved: true, selected: false, color });
+}
+
 export function cycleColor(board, tapId) {
   const tapped = board.tiles[tapId];
+  if (tapped.solved) return;
   const next = (tapped.color + 1) % COLOR_COUNT;
   const targets = tapped.selected ? board.tiles.filter(t => t.selected) : [tapped];
   for (const t of targets) t.color = next;
