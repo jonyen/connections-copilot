@@ -4,7 +4,7 @@ import {
 } from './board.js';
 import { createGestures } from './gestures.js';
 import {
-  MAX_MISTAKES, alreadyTried, canSubmit, createGame, isOver, recordGuess, submitGuess,
+  alreadyTried, canSubmit, createGame, isWon, recordGuess, submitGuess,
 } from './game.js';
 import { loadPuzzle, puzzleLabel } from './puzzle.js';
 
@@ -26,7 +26,8 @@ const countEl = document.getElementById('count');
 const snapEl = document.getElementById('snap');
 const playEl = document.getElementById('play');
 const submitEl = document.getElementById('submit');
-const mistakesEl = document.getElementById('mistakes');
+const guessesEl = document.getElementById('guesses');
+const resultsEl = document.getElementById('results');
 const verdictEl = document.getElementById('verdict');
 
 let mode = 'proposed';
@@ -89,6 +90,14 @@ function build() {
   render();
 }
 
+const guessCount = g => `${g.tried.size} ${g.tried.size === 1 ? 'guess' : 'guesses'}`;
+
+function showResults() {
+  document.getElementById('results-title').textContent = `Solved in ${guessCount(game)}`;
+  document.getElementById('results-grid').textContent = game.rows.join('\n');
+  resultsEl.showModal();
+}
+
 function render() {
   const { w, h } = boardSize(m);
   boardEl.style.width = `${w}px`;
@@ -111,9 +120,7 @@ function render() {
   countEl.textContent = `${n} selected`;
   countEl.classList.toggle('show', n > 0);
   submitEl.disabled = !canSubmit(game, ids);
-  const left = MAX_MISTAKES - game.mistakes;
-  mistakesEl.textContent = '●'.repeat(left) + '○'.repeat(game.mistakes);
-  mistakesEl.setAttribute('aria-label', `${left} mistakes left`);
+  guessesEl.textContent = guessCount(game);
 }
 
 function showMarquee(r) {
@@ -243,7 +250,6 @@ submitEl.addEventListener('click', async () => {
     if (game !== current) return; // Reset while checking
     message = recordGuess(game, ids, verdict);
     if (verdict.result === 'correct') markSolved(board, ids, verdict.level + 1);
-    if (isOver(game)) clearSelection(board);
   } catch {
     if (game !== current) return;
     message = 'Couldn\u2019t check that. Try again.';
@@ -251,7 +257,9 @@ submitEl.addEventListener('click', async () => {
   current.pending = false;
   verdictEl.textContent = message;
   render();
+  if (isWon(game)) showResults();
 });
+document.getElementById('results-close').addEventListener('click', () => resultsEl.close());
 document.getElementById('reset').addEventListener('click', build);
 
 const aboutEl = document.getElementById('about');

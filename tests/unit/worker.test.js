@@ -69,9 +69,9 @@ const guess = (positions, date = '2026-10-06') =>
 test('guess: correct, one away, wrong; NYT fetched once', async () => {
   const opts = { fetchFn: fakeFetch(() => Response.json(nyt())), cache: fakeCache(), now: NOW };
   const ask = async p => (await guessResponse(guess(p), opts)).json();
-  assert.deepEqual(await ask([14, 0, 9, 3]), { result: 'correct', level: 0, title: 'FISH' });
-  assert.deepEqual(await ask([14, 0, 9, 1]), { result: 'one-away' });
-  assert.deepEqual(await ask([0, 3, 1, 6]), { result: 'wrong' });
+  assert.deepEqual(await ask([14, 0, 9, 3]), { result: 'correct', colors: [0, 0, 0, 0], level: 0, title: 'FISH' });
+  assert.deepEqual(await ask([14, 0, 9, 1]), { result: 'one-away', colors: [0, 0, 0, 1] });
+  assert.deepEqual(await ask([0, 3, 1, 6]), { result: 'wrong', colors: [0, 0, 1, 1] });
   assert.equal(opts.fetchFn.calls.length, 1);
 });
 

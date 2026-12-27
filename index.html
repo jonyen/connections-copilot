@@ -74,7 +74,10 @@
   button:focus-visible { outline: 2px solid var(--outline); outline-offset: 2px; }
   #submit { flex: none; background: var(--fg); color: var(--bg); border-color: var(--fg); }
   #submit:disabled { background: transparent; color: var(--muted); border-color: var(--line); cursor: default; }
-  #mistakes { flex: none; letter-spacing: 3px; font-size: 13px; }
+  #guesses { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #results-title { font: 800 20px/1.2 var(--font-display); margin: 0; }
+  #results-grid { margin: 0; font-size: 28px; line-height: 1.25; white-space: pre; text-align: center;
+                  max-height: 50vh; overflow-y: auto; }
   #verdict { font-weight: 600; font-size: 13px; min-width: 0; }
   #about-btn { width: 28px; height: 28px; padding: 0; font-family: Georgia, serif; font-style: italic; }
 
@@ -129,7 +132,7 @@
       <button id="reset" type="button">Reset</button>
     </div>
     <div class="bar-row" id="play" hidden>
-      <span id="mistakes" role="img"></span>
+      <span id="guesses"></span>
       <span id="verdict" role="status"></span>
       <span class="spacer"></span>
       <button id="submit" type="button" disabled>Submit</button>
@@ -153,10 +156,17 @@
         <li><b>Drag on empty space</b> — rectangle select (Shift adds, with a mouse)</li>
         <li><b>Drag a selected tile</b> — moves the whole selection</li>
         <li><b>Tap a selected tile</b> — colors the whole selection</li>
-        <li><b>Select four, then Submit</b> — checks the group here; it does not count toward your NYT stats</li>
+        <li><b>Select four, then Submit</b> — shows the colors you picked, with unlimited tries; it does not count toward your NYT stats</li>
         <li><b>Tap empty space or press Esc</b> — clear selection</li>
       </ul>
       <button id="about-close" type="button">Try it</button>
+    </div>
+  </dialog>
+  <dialog id="results" aria-labelledby="results-title">
+    <div class="about">
+      <h2 id="results-title"></h2>
+      <p id="results-grid"></p>
+      <button id="results-close" type="button">Back to board</button>
     </div>
   </dialog>
   <script type="module" src="src/app.js"></script>

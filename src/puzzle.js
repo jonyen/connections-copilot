@@ -31,11 +31,14 @@ export function parseGroups(nyt) {
   return nyt.categories.map(c => ({ title: c.title, positions: c.cards.map(k => k.position) }));
 }
 
+// `colors` lists the guess's color levels sorted, so it says how many of each
+// color were picked but not which tile is which.
 export function checkGuess(groups, positions) {
   const hits = groups.map(g => g.positions.filter(p => positions.includes(p)).length);
+  const colors = hits.flatMap((n, level) => Array(n).fill(level));
   const level = hits.indexOf(4);
-  if (level !== -1) return { result: 'correct', level, title: groups[level].title };
-  return { result: hits.includes(3) ? 'one-away' : 'wrong' };
+  if (level !== -1) return { result: 'correct', colors, level, title: groups[level].title };
+  return { result: hits.includes(3) ? 'one-away' : 'wrong', colors };
 }
 
 export function validPuzzleFile(p) {
